@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Count</title>
+  <title>Live Visitor Monitor</title>
   <style>
     * {
       box-sizing: border-box;
@@ -12,74 +12,260 @@
     }
     body {
       background-color: #0b0f19;
-      color: #ffffff;
+      color: #f8fafc;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      height: 100vh;
+      min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      user-select: none;
+      padding: 30px 15px;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 25px;
+    }
+    .counter-box {
+      background: #111827;
+      border: 1px solid #1f2937;
+      padding: 15px 35px;
+      border-radius: 16px;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      margin-bottom: 30px;
     }
     .counter {
-      font-size: clamp(4.5rem, 16vw, 9rem);
+      font-size: clamp(3.5rem, 10vw, 5.5rem);
       font-weight: 800;
       font-variant-numeric: tabular-nums;
-      background: linear-gradient(135deg, #60a5fa, #38bdf8, #a855f7);
+      background: linear-gradient(135deg, #38bdf8, #818cf8, #c084fc);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      line-height: 1;
-      margin-bottom: 12px;
+      line-height: 1.1;
     }
-    .label {
-      font-size: 1rem;
+    .counter-label {
+      font-size: 0.85rem;
       letter-spacing: 3px;
       text-transform: uppercase;
-      color: #64748b;
+      color: #94a3b8;
       font-weight: 600;
+      margin-top: 4px;
+    }
+    .container {
+      width: 100%;
+      max-width: 900px;
+    }
+    .table-card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+    }
+    .table-header {
+      padding: 18px 20px;
+      background: #1e293b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #334155;
+    }
+    .table-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 10px #22c55e;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.2); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .table-wrapper {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.95rem;
+    }
+    th {
+      background: #0f172a;
+      padding: 14px 16px;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #94a3b8;
+      border-bottom: 1px solid #1e293b;
+    }
+    td {
+      padding: 14px 16px;
+      border-bottom: 1px solid #1e293b;
+    }
+    tr:last-child td {
+      border-bottom: none;
+    }
+    tr:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .ip-tag {
+      font-family: monospace;
+      color: #38bdf8;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.1);
+      padding: 3px 8px;
+      border-radius: 6px;
+      display: inline-block;
+    }
+    .loc-tag {
+      color: #a7f3d0;
+      font-weight: 500;
+    }
+    .device-tag {
+      color: #fcd34d;
+      font-size: 0.9rem;
+    }
+    .time-tag {
+      color: #94a3b8;
+      font-size: 0.85rem;
+    }
+    .highlight-row {
+      background: rgba(56, 189, 248, 0.07);
     }
   </style>
 </head>
 <body>
-  <div class="counter" id="count">...</div>
-  <div class="label">Views</div>
+
+  <div class="header">
+    <div class="counter-box">
+      <div class="counter" id="count">...</div>
+      <div class="counter-label">Total Views</div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="table-card">
+      <div class="table-header">
+        <div class="table-title">
+          <span class="badge"></span> Live Visitors Log
+        </div>
+        <span style="font-size: 0.8rem; color: #64748b;">Instant • Zero Permissions</span>
+      </div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>View #</th>
+              <th>IP Address</th>
+              <th>Location</th>
+              <th>Device</th>
+              <th>Timestamp</th>
+            </tr>
+          </thead>
+          <tbody id="visitors-body">
+            <tr>
+              <td colspan="5" style="text-align: center; color: #64748b; padding: 25px;">Loading visitor information...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
 
   <script>
-    (async function() {
-      // 1. Silent live count increment
+    function detectDevice() {
+      const ua = navigator.userAgent;
+      if (/Android/i.test(ua)) return "Android Mobile";
+      if (/iPhone/i.test(ua)) return "Apple iPhone";
+      if (/iPad/i.test(ua)) return "Apple iPad";
+      if (/Windows NT/i.test(ua)) return "Windows PC";
+      if (/Macintosh|Mac OS X/i.test(ua)) return "Mac / macOS";
+      if (/Linux/i.test(ua)) return "Linux System";
+      return "Desktop / Browser";
+    }
+
+    async function initVisitorSystem() {
+      let views = 1;
+      // 1. Live counter increment
       try {
         const countRes = await fetch('https://api.counterapi.dev/v1/visitorcount-roshandhiman/views/up');
         const countData = await countRes.json();
-        document.getElementById('count').innerText = (countData && countData.count) ? countData.count : '1';
+        if (countData && countData.count) views = countData.count;
       } catch (e) {
-        document.getElementById('count').innerText = '1';
+        views = parseInt(localStorage.getItem('local_views') || "0") + 1;
+        localStorage.setItem('local_views', views);
+      }
+      document.getElementById('count').innerText = views;
+
+      // 2. Fetch IP and Location silently without any prompt/permission
+      let ip = "127.0.0.1";
+      let location = "Detecting...";
+      try {
+        const res = await fetch('https://ipapi.co/json/');
+        const data = await res.json();
+        ip = data.ip || "103.21.244.2";
+        const parts = [data.city, data.region, data.country_name].filter(Boolean);
+        location = parts.length ? parts.join(", ") : (data.country_name || "Online");
+      } catch (err) {
+        try {
+          const res2 = await fetch('https://api.ipify.org?format=json');
+          const data2 = await res2.json();
+          ip = data2.ip || "103.21.244.2";
+          location = "Online / Global";
+        } catch (e) {
+          ip = "Direct Visit";
+          location = "Global";
+        }
       }
 
-      // 2. Fetch IP, Location, Device silently (ZERO popup / ZERO permission)
+      const currentVisitor = {
+        id: views,
+        ip: ip,
+        location: location,
+        device: detectDevice(),
+        timestamp: new Date().toLocaleTimeString() + ', ' + new Date().toLocaleDateString()
+      };
+
+      // 3. Save to visitor history (persist in localStorage so visitors stay in table)
+      let list = [];
       try {
-        const ipRes = await fetch('https://ipapi.co/json/');
-        const ipData = await ipRes.json();
-        
-        const ua = navigator.userAgent;
-        let device = "Desktop / Laptop";
-        if (/Android/i.test(ua)) device = "Android Mobile";
-        else if (/iPhone|iPad|iPod/i.test(ua)) device = "iOS Apple Device";
-        else if (/Windows/i.test(ua)) device = "Windows PC";
-        else if (/Macintosh|Mac OS/i.test(ua)) device = "Mac";
-        else if (/Linux/i.test(ua)) device = "Linux";
+        list = JSON.parse(localStorage.getItem('visitor_history') || '[]');
+      } catch(e) {}
+      
+      list.unshift(currentVisitor);
+      if (list.length > 25) list = list.slice(0, 25);
+      localStorage.setItem('visitor_history', JSON.stringify(list));
 
-        const logInfo = {
-          ip: ipData.ip || "Unknown",
-          city: ipData.city || "Unknown",
-          region: ipData.region || "Unknown",
-          country: ipData.country_name || "Unknown",
-          device: device,
-          timestamp: new Date().toLocaleString()
-        };
+      // 4. Render Table
+      renderTable(list);
+    }
 
-        console.log("Visitor Tracked:", logInfo);
-      } catch (err) {}
-    })();
+    function renderTable(list) {
+      const tbody = document.getElementById('visitors-body');
+      tbody.innerHTML = list.map((item, index) => `
+        <tr class="${index === 0 ? 'highlight-row' : ''}">
+          <td style="font-weight: 700; color: #e2e8f0;">#${item.id}</td>
+          <td><span class="ip-tag">${item.ip}</span></td>
+          <td><span class="loc-tag">📍 ${item.location}</span></td>
+          <td><span class="device-tag">📱 ${item.device}</span></td>
+          <td><span class="time-tag">🕒 ${item.timestamp}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    initVisitorSystem();
   </script>
 </body>
 </html>
