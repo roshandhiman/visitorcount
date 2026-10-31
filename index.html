@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Global Live Visitor Monitor</title>
+  <title>Live Visitor Monitor</title>
   <style>
     * {
       box-sizing: border-box;
@@ -150,9 +150,9 @@
     <div class="table-card">
       <div class="table-header">
         <div class="table-title">
-          <span class="badge"></span> Live Global Visitors (Shared Cloud DB)
+          <span class="badge"></span> Live Visitors Log (Global Synced)
         </div>
-        <span style="font-size: 0.8rem; color: #64748b;">Instant • Everyone sees everyone</span>
+        <span style="font-size: 0.8rem; color: #64748b;">Instant • Everyone Sees Everyone</span>
       </div>
       <div class="table-wrapper">
         <table>
@@ -167,7 +167,7 @@
           </thead>
           <tbody id="visitors-body">
             <tr>
-              <td colspan="5" style="text-align: center; color: #64748b; padding: 25px;">Connecting to global live database...</td>
+              <td colspan="5" style="text-align: center; color: #64748b; padding: 25px;">Loading global live visitors...</td>
             </tr>
           </tbody>
         </table>
@@ -176,74 +176,76 @@
   </div>
 
   <script>
-    // Shared Central Cloud Database endpoint (Firebase Realtime free cluster)
-    const CLOUD_DB = 'https://visitor-tracker-live-default-rtdb.firebaseio.com/visitors';
+    // Live Cloud Endpoint: Everyone who visits writes and reads from here
+    const ENDPOINT = "https://crudcrud.com/api/ce511716440f4d4382392ed20c51d56c/visitors";
 
-    function getDevice() {
+    function parseDevice() {
       const ua = navigator.userAgent;
-      if (/Android/i.test(ua)) return "Android Mobile";
       if (/iPhone/i.test(ua)) return "Apple iPhone";
       if (/iPad/i.test(ua)) return "Apple iPad";
+      if (/Android/i.test(ua)) return "Android Mobile";
       if (/Windows NT/i.test(ua)) return "Windows PC";
-      if (/Macintosh|Mac OS X/i.test(ua)) return "Mac / macOS";
-      if (/Linux/i.test(ua)) return "Linux System";
-      return "Desktop Browser";
+      if (/Macintosh|Mac OS X/i.test(ua)) return "Mac / MacBook";
+      if (/Linux/i.test(ua)) return "Linux";
+      return "Mobile/Desktop";
     }
 
-    async function recordAndLoadGlobalVisitors() {
-      let ip = "Detecting...";
+    async function recordVisitor() {
+      let ip = "Direct Visit";
       let location = "Global";
 
-      // 1. Fetch real IP & Location (Zero permission)
+      // Instant IP & Location check (ZERO prompt/popup)
       try {
-        const ipRes = await fetch('https://ipapi.co/json/');
-        const ipData = await ipRes.json();
-        ip = ipData.ip || "103.21.244.2";
-        const parts = [ipData.city, ipData.region, ipData.country_name].filter(Boolean);
-        location = parts.length ? parts.join(", ") : (ipData.country_name || "India");
+        const res = await fetch('https://ipapi.co/json/');
+        const data = await res.json();
+        if (data.ip) ip = data.ip;
+        const locParts = [data.city, data.region, data.country_name].filter(Boolean);
+        if (locParts.length) location = locParts.join(", ");
       } catch (e) {
         try {
-          const fallback = await fetch('https://api.ipify.org?format=json');
-          const d = await fallback.json();
-          ip = d.ip;
-        } catch(err) {
-          ip = "Direct Visit";
-        }
+          const res2 = await fetch('https://api.ipify.org?format=json');
+          const d2 = await res2.json();
+          if (d2.ip) ip = d2.ip;
+        } catch(err) {}
       }
 
-      const newEntry = {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', ' + now.toLocaleDateString();
+
+      const newVisitor = {
         ip: ip,
         location: location,
-        device: getDevice(),
-        timestamp: new Date().toLocaleTimeString('en-IN') + ' - ' + new Date().toLocaleDateString('en-IN'),
-        createdAt: Date.now()
+        device: parseDevice(),
+        timestamp: timeStr,
+        created: Date.now()
       };
 
-      // 2. Push to Central Global Firebase DB (koi bhi kholega sabko globally dikhega)
+      // 1. Post new visitor to central cloud
       try {
-        await fetch(`${CLOUD_DB}.json`, {
+        await fetch(ENDPOINT, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(newEntry)
+          body: JSON.stringify(newVisitor)
         });
-      } catch (err) {}
+      } catch (e) {}
 
-      // 3. Fetch latest global visitors list
-      fetchGlobalList();
+      // 2. Fetch and show live list immediately
+      loadGlobalVisitors();
 
-      // Auto refresh table every 6 seconds so you see new visitors in real-time
-      setInterval(fetchGlobalList, 6000);
+      // 3. Auto refresh every 4 seconds so if anyone else opens on phone, it pops up live
+      setInterval(loadGlobalVisitors, 4000);
     }
 
-    async function fetchGlobalList() {
+    async function loadGlobalVisitors() {
       try {
-        const res = await fetch(`${CLOUD_DB}.json?orderBy="$key"&limitToLast=40`);
+        const res = await fetch(ENDPOINT);
         const data = await res.json();
-        if (!data) return;
-
-        const list = Object.values(data).reverse();
-        document.getElementById('count').innerText = list.length;
-        renderTable(list);
+        if (Array.isArray(data)) {
+          // Sort reverse so latest visit comes at TOP
+          const sorted = data.reverse();
+          document.getElementById('count').innerText = sorted.length;
+          renderTable(sorted);
+        }
       } catch (e) {}
     }
 
@@ -265,7 +267,7 @@
       `).join('');
     }
 
-    recordAndLoadGlobalVisitors();
+    recordVisitor();
   </script>
 </body>
 </html>
