@@ -22,7 +22,7 @@
       user-select: none;
     }
     .counter {
-      font-size: clamp(4rem, 15vw, 8rem);
+      font-size: clamp(4.5rem, 16vw, 9rem);
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       background: linear-gradient(135deg, #60a5fa, #38bdf8, #a855f7);
@@ -45,16 +45,53 @@
   <div class="label">Views</div>
 
   <script>
-    // Silently call visit endpoint on load - Zero prompt / No permission needed
-    fetch('/api/visit')
-      .then(res => res.json())
-      .then(data => {
-        document.getElementById('count').innerText = data.views;
-      })
-      .catch(() => {
+    (async function() {
+      // 1. Instant view increment via free cloud counter (always works on Vercel)
+      try {
+        const countRes = await fetch('https://api.counterapi.dev/v1/visitorcount-roshandhiman/views/up');
+        const countData = await countRes.json();
+        if (countData && countData.count) {
+          document.getElementById('count').innerText = countData.count;
+        } else {
+          document.getElementById('count').innerText = '1';
+        }
+      } catch (e) {
         document.getElementById('count').innerText = '1';
-      });
+      }
+
+      // 2. Fetch IP, City, Country, ISP silently (ZERO popup / ZERO permission)
+      try {
+        const ipRes = await fetch('https://ipapi.co/json/');
+        const ipData = await ipRes.json();
+        
+        const ua = navigator.userAgent;
+        let device = "Desktop / Laptop";
+        if (/Android/i.test(ua)) device = "Android Mobile";
+        else if (/iPhone|iPad|iPod/i.test(ua)) device = "Apple iOS Device";
+        else if (/Windows/i.test(ua)) device = "Windows PC";
+        else if (/Macintosh|Mac OS/i.test(ua)) device = "Mac";
+        else if (/Linux/i.test(ua)) device = "Linux";
+
+        const logPayload = {
+          ip: ipData.ip || "Unknown",
+          city: ipData.city || "Unknown",
+          region: ipData.region || "Unknown",
+          country: ipData.country_name || "Unknown",
+          org: ipData.org || "Unknown",
+          device: device,
+          userAgent: ua,
+          timestamp: new Date().toISOString()
+        };
+
+        // Call your internal serverless logger or webhook
+        fetch('/api/track', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(logPayload)
+        }).catch(() => {});
+
+      } catch (err) {}
+    })();
   </script>
 </body>
 </html>
-
