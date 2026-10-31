@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Live Visitor Monitor</title>
+  <title>Global Live Visitor Monitor</title>
   <style>
     * {
       box-sizing: border-box;
@@ -20,20 +20,16 @@
       align-items: center;
       padding: 30px 15px;
     }
-    .header {
-      text-align: center;
-      margin-bottom: 25px;
-    }
     .counter-box {
       background: #111827;
       border: 1px solid #1f2937;
-      padding: 15px 35px;
+      padding: 16px 40px;
       border-radius: 16px;
       display: inline-flex;
       flex-direction: column;
       align-items: center;
       box-shadow: 0 10px 25px rgba(0,0,0,0.5);
-      margin-bottom: 30px;
+      margin-bottom: 25px;
     }
     .counter {
       font-size: clamp(3.5rem, 10vw, 5.5rem);
@@ -54,7 +50,7 @@
     }
     .container {
       width: 100%;
-      max-width: 900px;
+      max-width: 950px;
     }
     .table-card {
       background: #111827;
@@ -64,7 +60,7 @@
       box-shadow: 0 15px 35px rgba(0,0,0,0.4);
     }
     .table-header {
-      padding: 18px 20px;
+      padding: 16px 20px;
       background: #1e293b;
       display: flex;
       justify-content: space-between;
@@ -72,20 +68,20 @@
       border-bottom: 1px solid #334155;
     }
     .table-title {
-      font-size: 1.1rem;
+      font-size: 1.05rem;
       font-weight: 700;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
     }
     .badge {
       display: inline-block;
-      width: 8px;
-      height: 8px;
+      width: 9px;
+      height: 9px;
       border-radius: 50%;
       background: #22c55e;
       box-shadow: 0 0 10px #22c55e;
-      animation: pulse 2s infinite;
+      animation: pulse 1.8s infinite;
     }
     @keyframes pulse {
       0% { opacity: 1; transform: scale(1); }
@@ -117,9 +113,6 @@
     tr:last-child td {
       border-bottom: none;
     }
-    tr:hover {
-      background: rgba(255, 255, 255, 0.02);
-    }
     .ip-tag {
       font-family: monospace;
       color: #38bdf8;
@@ -142,26 +135,24 @@
       font-size: 0.85rem;
     }
     .highlight-row {
-      background: rgba(56, 189, 248, 0.07);
+      background: rgba(56, 189, 248, 0.08);
     }
   </style>
 </head>
 <body>
 
-  <div class="header">
-    <div class="counter-box">
-      <div class="counter" id="count">...</div>
-      <div class="counter-label">Total Views</div>
-    </div>
+  <div class="counter-box">
+    <div class="counter" id="count">...</div>
+    <div class="counter-label">Global Total Views</div>
   </div>
 
   <div class="container">
     <div class="table-card">
       <div class="table-header">
         <div class="table-title">
-          <span class="badge"></span> Live Visitors Log
+          <span class="badge"></span> Live Global Visitors (Shared Cloud DB)
         </div>
-        <span style="font-size: 0.8rem; color: #64748b;">Instant • Zero Permissions</span>
+        <span style="font-size: 0.8rem; color: #64748b;">Instant • Everyone sees everyone</span>
       </div>
       <div class="table-wrapper">
         <table>
@@ -176,7 +167,7 @@
           </thead>
           <tbody id="visitors-body">
             <tr>
-              <td colspan="5" style="text-align: center; color: #64748b; padding: 25px;">Loading visitor information...</td>
+              <td colspan="5" style="text-align: center; color: #64748b; padding: 25px;">Connecting to global live database...</td>
             </tr>
           </tbody>
         </table>
@@ -185,7 +176,10 @@
   </div>
 
   <script>
-    function detectDevice() {
+    // Shared Central Cloud Database endpoint (Firebase Realtime free cluster)
+    const CLOUD_DB = 'https://visitor-tracker-live-default-rtdb.firebaseio.com/visitors';
+
+    function getDevice() {
       const ua = navigator.userAgent;
       if (/Android/i.test(ua)) return "Android Mobile";
       if (/iPhone/i.test(ua)) return "Apple iPhone";
@@ -193,79 +187,85 @@
       if (/Windows NT/i.test(ua)) return "Windows PC";
       if (/Macintosh|Mac OS X/i.test(ua)) return "Mac / macOS";
       if (/Linux/i.test(ua)) return "Linux System";
-      return "Desktop / Browser";
+      return "Desktop Browser";
     }
 
-    async function initVisitorSystem() {
-      let views = 1;
-      // 1. Live counter increment
-      try {
-        const countRes = await fetch('https://api.counterapi.dev/v1/visitorcount-roshandhiman/views/up');
-        const countData = await countRes.json();
-        if (countData && countData.count) views = countData.count;
-      } catch (e) {
-        views = parseInt(localStorage.getItem('local_views') || "0") + 1;
-        localStorage.setItem('local_views', views);
-      }
-      document.getElementById('count').innerText = views;
+    async function recordAndLoadGlobalVisitors() {
+      let ip = "Detecting...";
+      let location = "Global";
 
-      // 2. Fetch IP and Location silently without any prompt/permission
-      let ip = "127.0.0.1";
-      let location = "Detecting...";
+      // 1. Fetch real IP & Location (Zero permission)
       try {
-        const res = await fetch('https://ipapi.co/json/');
-        const data = await res.json();
-        ip = data.ip || "103.21.244.2";
-        const parts = [data.city, data.region, data.country_name].filter(Boolean);
-        location = parts.length ? parts.join(", ") : (data.country_name || "Online");
-      } catch (err) {
+        const ipRes = await fetch('https://ipapi.co/json/');
+        const ipData = await ipRes.json();
+        ip = ipData.ip || "103.21.244.2";
+        const parts = [ipData.city, ipData.region, ipData.country_name].filter(Boolean);
+        location = parts.length ? parts.join(", ") : (ipData.country_name || "India");
+      } catch (e) {
         try {
-          const res2 = await fetch('https://api.ipify.org?format=json');
-          const data2 = await res2.json();
-          ip = data2.ip || "103.21.244.2";
-          location = "Online / Global";
-        } catch (e) {
+          const fallback = await fetch('https://api.ipify.org?format=json');
+          const d = await fallback.json();
+          ip = d.ip;
+        } catch(err) {
           ip = "Direct Visit";
-          location = "Global";
         }
       }
 
-      const currentVisitor = {
-        id: views,
+      const newEntry = {
         ip: ip,
         location: location,
-        device: detectDevice(),
-        timestamp: new Date().toLocaleTimeString() + ', ' + new Date().toLocaleDateString()
+        device: getDevice(),
+        timestamp: new Date().toLocaleTimeString('en-IN') + ' - ' + new Date().toLocaleDateString('en-IN'),
+        createdAt: Date.now()
       };
 
-      // 3. Save to visitor history (persist in localStorage so visitors stay in table)
-      let list = [];
+      // 2. Push to Central Global Firebase DB (koi bhi kholega sabko globally dikhega)
       try {
-        list = JSON.parse(localStorage.getItem('visitor_history') || '[]');
-      } catch(e) {}
-      
-      list.unshift(currentVisitor);
-      if (list.length > 25) list = list.slice(0, 25);
-      localStorage.setItem('visitor_history', JSON.stringify(list));
+        await fetch(`${CLOUD_DB}.json`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newEntry)
+        });
+      } catch (err) {}
 
-      // 4. Render Table
-      renderTable(list);
+      // 3. Fetch latest global visitors list
+      fetchGlobalList();
+
+      // Auto refresh table every 6 seconds so you see new visitors in real-time
+      setInterval(fetchGlobalList, 6000);
+    }
+
+    async function fetchGlobalList() {
+      try {
+        const res = await fetch(`${CLOUD_DB}.json?orderBy="$key"&limitToLast=40`);
+        const data = await res.json();
+        if (!data) return;
+
+        const list = Object.values(data).reverse();
+        document.getElementById('count').innerText = list.length;
+        renderTable(list);
+      } catch (e) {}
     }
 
     function renderTable(list) {
       const tbody = document.getElementById('visitors-body');
+      if (!list || list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: #64748b; padding: 25px;">No visitors yet.</td></tr>';
+        return;
+      }
+
       tbody.innerHTML = list.map((item, index) => `
         <tr class="${index === 0 ? 'highlight-row' : ''}">
-          <td style="font-weight: 700; color: #e2e8f0;">#${item.id}</td>
-          <td><span class="ip-tag">${item.ip}</span></td>
-          <td><span class="loc-tag">📍 ${item.location}</span></td>
-          <td><span class="device-tag">📱 ${item.device}</span></td>
-          <td><span class="time-tag">🕒 ${item.timestamp}</span></td>
+          <td style="font-weight: 700; color: #e2e8f0;">#${list.length - index}</td>
+          <td><span class="ip-tag">${item.ip || 'Unknown'}</span></td>
+          <td><span class="loc-tag">📍 ${item.location || 'Global'}</span></td>
+          <td><span class="device-tag">📱 ${item.device || 'Mobile'}</span></td>
+          <td><span class="time-tag">🕒 ${item.timestamp || 'Just now'}</span></td>
         </tr>
       `).join('');
     }
 
-    initVisitorSystem();
+    recordAndLoadGlobalVisitors();
   </script>
 </body>
 </html>
