@@ -1,0 +1,13 @@
+{
+  "name": "counview",
+  "version": "1.0.0",
+  "description": "Simple view counter with silent IP and device logging",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
+
